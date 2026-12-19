@@ -80,8 +80,13 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
-          test -f "$APK" || { echo "::error::Release APK was not created"; exit 1; }
+          APK="$(find android/app/build/outputs/apk -type f -name '*.apk' -print -quit)"
+          if [ -z "$APK" ]; then
+            echo "::error::No APK found under android/app/build/outputs/apk"
+            find android/app/build/outputs -maxdepth 5 -type f -print || true
+            exit 1
+          fi
+          echo "Using release APK: $APK"
           test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::ANDROID_KEYSTORE_BASE64 secret is empty"; exit 1; }
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > rider-release.jks
           test -s rider-release.jks || { echo "::error::Decoded Android keystore is empty"; exit 1; }
