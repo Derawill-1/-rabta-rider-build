@@ -73,14 +73,19 @@ jobs:
 
       - name: Sign and verify standalone APK
         working-directory: source/rabta-native
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
           APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
           test -f "$APK"
-          keytool -genkeypair -v -keystore rider-build-temp.jks -storepass changeit -keypass changeit -alias rabta-rider-build -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=RABTA Rider Build"
+          printf '%s' "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > rider-release.jks
+          test -s rider-release.jks
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           "$BUILD_TOOLS/zipalign" -v -p 4 "$APK" rider-aligned.apk
-          "$BUILD_TOOLS/apksigner" sign --ks rider-build-temp.jks --ks-pass pass:changeit --key-pass pass:changeit --out RABTA-Rider.apk rider-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks rider-release.jks --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --ks-key-alias "$ANDROID_KEY_ALIAS" --out RABTA-Rider.apk rider-aligned.apk
           "$BUILD_TOOLS/apksigner" verify --verbose RABTA-Rider.apk
           "$BUILD_TOOLS/aapt" dump badging RABTA-Rider.apk | grep -F "package: name='com.rabta.rider'"
           sha256sum RABTA-Rider.apk
