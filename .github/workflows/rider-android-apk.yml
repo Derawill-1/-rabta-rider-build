@@ -54,7 +54,7 @@ jobs:
           test -n "$MAPS_API_KEY"
           test -n "$FIREBASE_JSON_BASE64"
           printf '%s' "$FIREBASE_JSON_BASE64" | base64 --decode > google-services.json
-          node -e "const f=require('./google-services.json'); if(f.package_name!=='com.rabta.rider') process.exit(1)"
+          node -e "const f=require('./google-services.json'); if(!f.client?.some(c=>c.client_info?.android_client_info?.package_name==='com.rabta.rider')) process.exit(1)"
           {
             echo "EXPO_PUBLIC_APP_ROLE=rider"
             echo "EXPO_PUBLIC_SUPABASE_URL=$SUPABASE_URL"
