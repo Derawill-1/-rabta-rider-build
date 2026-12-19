@@ -74,16 +74,23 @@ jobs:
       - name: Sign and verify standalone APK
         working-directory: source/rabta-native
         env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
           APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
-          test -f "$APK"
-          printf '%s' "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > rider-release.jks
-          test -s rider-release.jks
+          test -f "$APK" || { echo "::error::Release APK was not created"; exit 1; }
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::ANDROID_KEYSTORE_BASE64 secret is empty"; exit 1; }
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > rider-release.jks
+          test -s rider-release.jks || { echo "::error::Decoded Android keystore is empty"; exit 1; }
+          echo "Keystore decoded; checking its structure and credentials."
+          keytool -list -keystore rider-release.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          echo "Keystore and alias verified."
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -n "$BUILD_TOOLS" || { echo "::error::Android build-tools directory not found"; exit 1; }
+          echo "Using Android build-tools: $BUILD_TOOLS"
           "$BUILD_TOOLS/zipalign" -v -p 4 "$APK" rider-aligned.apk
           "$BUILD_TOOLS/apksigner" sign --ks rider-release.jks --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --ks-key-alias "$ANDROID_KEY_ALIAS" --out RABTA-Rider.apk rider-aligned.apk
           "$BUILD_TOOLS/apksigner" verify --verbose RABTA-Rider.apk
