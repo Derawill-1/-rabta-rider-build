@@ -1,0 +1,94 @@
+name: RABTA Rider Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-rider:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout build runner repository
+        uses: actions/checkout@v4
+
+      - name: Checkout private RABTA development source
+        uses: actions/checkout@v4
+        with:
+          repository: Derawill-1/rabta-development
+          ref: feat/rider-product-quality
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: source/rabta-native/package-lock.json
+
+      - name: Install dependencies
+        working-directory: source/rabta-native
+        run: npm ci
+
+      - name: Configure development build secrets
+        working-directory: source/rabta-native
+        env:
+          SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          FIREBASE_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_URL"
+          test -n "$SUPABASE_ANON_KEY"
+          test -n "$MAPS_API_KEY"
+          test -n "$FIREBASE_JSON_BASE64"
+          printf '%s' "$FIREBASE_JSON_BASE64" | base64 --decode > google-services.json
+          node -e "const f=require('./google-services.json'); if(f.package_name!=='com.rabta.rider') process.exit(1)"
+          {
+            echo "EXPO_PUBLIC_APP_ROLE=rider"
+            echo "EXPO_PUBLIC_SUPABASE_URL=$SUPABASE_URL"
+            echo "EXPO_PUBLIC_SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY"
+            echo "GOOGLE_MAPS_API_KEY=$MAPS_API_KEY"
+            echo "GOOGLE_SERVICES_JSON=$PWD/google-services.json"
+          } >> "$GITHUB_ENV"
+
+      - name: Generate Android project
+        working-directory: source/rabta-native
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Build release APK
+        working-directory: source/rabta-native/android
+        run: ./gradlew :app:assembleRelease --no-daemon --max-workers=2
+
+      - name: Sign and verify standalone APK
+        working-directory: source/rabta-native
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -f "$APK"
+          keytool -genkeypair -v -keystore rider-build-temp.jks -storepass changeit -keypass changeit -alias rabta-rider-build -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=RABTA Rider Build"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$BUILD_TOOLS/zipalign" -v -p 4 "$APK" rider-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks rider-build-temp.jks --ks-pass pass:changeit --key-pass pass:changeit --out RABTA-Rider.apk rider-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose RABTA-Rider.apk
+          "$BUILD_TOOLS/aapt" dump badging RABTA-Rider.apk | grep -F "package: name='com.rabta.rider'"
+          sha256sum RABTA-Rider.apk
+
+      - name: Upload standalone Rider APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RABTA-Rider-Standalone-APK
+          path: source/rabta-native/RABTA-Rider.apk
+          if-no-files-found: error
+          retention-days: 14
