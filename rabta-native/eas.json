@@ -1,0 +1,68 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+    "preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "rider-preview": {
+      "extends": "preview",
+      "channel": "rider-preview",
+      "env": { "EXPO_PUBLIC_APP_ROLE": "rider" }
+    },
+    "vendor-preview": {
+      "extends": "preview",
+      "env": { "EXPO_PUBLIC_APP_ROLE": "vendor" }
+    },
+    "admin-preview": {
+      "extends": "preview",
+      "env": { "EXPO_PUBLIC_APP_ROLE": "admin" }
+    },
+    "ios-simulator": {
+      "distribution": "internal",
+      "ios": { "simulator": true }
+    },
+    "rider-ios-simulator": {
+      "extends": "ios-simulator",
+      "env": { "EXPO_PUBLIC_APP_ROLE": "rider" }
+    },
+    "vendor-ios-simulator": {
+      "extends": "ios-simulator",
+      "env": { "EXPO_PUBLIC_APP_ROLE": "vendor" }
+    },
+    "admin-ios-simulator": {
+      "extends": "ios-simulator",
+      "env": { "EXPO_PUBLIC_APP_ROLE": "admin" }
+    },
+    "production": {
+      "environment": "production",
+      "autoIncrement": true
+    },
+    "rider-production": {
+      "extends": "production",
+      "channel": "rider-production",
+      "env": { "EXPO_PUBLIC_APP_ROLE": "rider" }
+    },
+    "vendor-production": {
+      "extends": "production",
+      "env": { "EXPO_PUBLIC_APP_ROLE": "vendor" }
+    },
+    "admin-production": {
+      "extends": "production",
+      "env": { "EXPO_PUBLIC_APP_ROLE": "admin" }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

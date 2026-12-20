@@ -1,0 +1,49 @@
+{
+  "name": "rabta-native",
+  "version": "1.0.0",
+  "main": "index.ts",
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-navigation/native": "^7.5.2",
+    "@react-navigation/native-stack": "^7.21.1",
+    "@supabase/supabase-js": "^2.119.2",
+    "expo": "~58.1.4",
+    "expo-constants": "~58.0.16",
+    "expo-image-picker": "~58.0.10",
+    "expo-location": "~58.0.24",
+    "expo-notifications": "~58.1.12",
+    "expo-splash-screen": "~58.0.15",
+    "expo-status-bar": "~58.0.6",
+    "expo-system-ui": "~58.0.7",
+    "expo-task-manager": "~58.0.16",
+    "expo-updates": "~58.0.24",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-maps": "^1.29.11",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "react-native-url-polyfill": "^4.0.0",
+    "react-native-webview": "14.0.1"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit",
+    "verify": "npm run typecheck",
+    "verify:release": "npm run typecheck",
+    "verify:final": "npm run typecheck",
+    "verify:expo": "npx expo-doctor",
+    "verify:android-prebuild": "expo prebuild --platform android --clean",
+    "verify:return-workflow": "npm run typecheck",
+    "verify:reset-preview": "npm run typecheck",
+    "verify:location-settings": "npm run typecheck",
+    "postinstall": "node scripts/generate-rider-alert.js"
+  },
+  "private": true
+}

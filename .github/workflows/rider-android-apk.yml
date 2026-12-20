@@ -14,15 +14,6 @@ jobs:
       - name: Checkout build runner repository
         uses: actions/checkout@v4
 
-      - name: Checkout private RABTA development source
-        uses: actions/checkout@v4
-        with:
-          repository: Derawill-1/rabta-development
-          ref: feat/rider-product-quality
-          token: ${{ secrets.SOURCE_REPO_TOKEN }}
-          path: source
-          persist-credentials: false
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -34,14 +25,14 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: source/rabta-native/package-lock.json
+          cache-dependency-path: rabta-native/package-lock.json
 
       - name: Install dependencies
-        working-directory: source/rabta-native
+        working-directory: rabta-native
         run: npm ci
 
       - name: Configure development build secrets
-        working-directory: source/rabta-native
+        working-directory: rabta-native
         env:
           SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
@@ -64,15 +55,15 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Generate Android project
-        working-directory: source/rabta-native
+        working-directory: rabta-native
         run: npx expo prebuild --platform android --clean --no-install
 
       - name: Build release APK
-        working-directory: source/rabta-native/android
+        working-directory: rabta-native/android
         run: ./gradlew :app:assembleRelease --no-daemon --max-workers=2
 
       - name: Sign and verify standalone APK
-        working-directory: source/rabta-native
+        working-directory: rabta-native
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -106,6 +97,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: RABTA-Rider-Standalone-APK
-          path: source/rabta-native/RABTA-Rider.apk
+          path: rabta-native/RABTA-Rider.apk
           if-no-files-found: error
           retention-days: 14

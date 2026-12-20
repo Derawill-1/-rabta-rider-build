@@ -1,0 +1,17 @@
+// Applies the persistent RABTA upload key to every generated Android application module.
+allprojects {
+    afterEvaluate { project ->
+        if (project.plugins.hasPlugin("com.android.application")) {
+            def androidExtension = project.extensions.findByName("android")
+            def releaseConfig = androidExtension.signingConfigs.findByName("rabtaRelease")
+            if (releaseConfig == null) {
+                releaseConfig = androidExtension.signingConfigs.create("rabtaRelease")
+            }
+            releaseConfig.storeFile = new File(project.projectDir, "rabta-upload-key.jks")
+            releaseConfig.storePassword = System.getenv("RABTA_ANDROID_KEYSTORE_PASSWORD")
+            releaseConfig.keyAlias = System.getenv("RABTA_ANDROID_KEY_ALIAS")
+            releaseConfig.keyPassword = System.getenv("RABTA_ANDROID_KEY_PASSWORD")
+            androidExtension.buildTypes.getByName("release").signingConfig = releaseConfig
+        }
+    }
+}
