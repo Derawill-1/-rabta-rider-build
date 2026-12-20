@@ -2333,7 +2333,7 @@ export default function RiderDashboard({ canAcceptTasks, onSignOut }: Props) {
         {tab === 'alerts' ? (
           <View style={styles.notificationHeaderContent}>
             <Pressable accessibilityRole="button" accessibilityLabel={localizeRiderCopy('Back to previous section', language)} onPress={() => setTab(previousTabRef.current)} style={styles.notificationBackButton}>
-              <Text style={styles.notificationBackGlyph}>{isRTL ? '›' : '‹'}</Text>
+              <Text style={styles.notificationBackGlyph}>{isRTL ? '→' : '←'}</Text>
             </Pressable>
             <Text style={styles.notificationHeaderTitle}>Notifications</Text>
           </View>
@@ -2395,8 +2395,6 @@ export default function RiderDashboard({ canAcceptTasks, onSignOut }: Props) {
               </View>
             </View>
           ) : null}
-          {tab === 'available' && syncing ? <ActivityIndicator size="small" color={RABTA_COLORS.primary} /> : null}
-          {tab === 'available' && syncing ? <Text style={styles.muted}>{t('Updating offers…', 'جارٍ تحديث العروض…')}</Text> : null}
           {tab === 'available' && refreshFailed && available.length > 0 ? (
             <View style={styles.syncRow} accessibilityLiveRegion="polite">
               <Pressable accessibilityRole="button" onPress={() => void refreshManually()} style={{ marginStart: 12, minHeight: 48, justifyContent: 'center' }}>
@@ -2727,8 +2725,8 @@ const createRiderStyles = (isDark: boolean, isRTL: boolean) => {
   },
   notificationHeaderContent: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   notificationHeaderTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
-  notificationBackButton: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: isDark ? '#263B30' : '#EAF1EC', padding: 0 },
-  notificationBackGlyph: { width: 44, height: 44, fontSize: 26, lineHeight: 44, fontWeight: '700', color: isDark ? '#E3ECE6' : RABTA_COLORS.primary, textAlign: 'center', textAlignVertical: 'center', includeFontPadding: false },
+  notificationBackButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent', padding: 0 },
+  notificationBackGlyph: { width: 44, height: 44, fontSize: 24, lineHeight: 44, fontWeight: '500', color: '#FFFFFF', textAlign: 'center', textAlignVertical: 'center', includeFontPadding: false },
   bottomTabs: { flexDirection: 'row', backgroundColor: palette.surface, borderTopWidth: 1, borderTopColor: isDark ? '#34483D' : '#E4E7E3', paddingTop: 5, paddingBottom: 8, elevation: 12 },
   bottomTab: { position: 'relative', flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', paddingVertical: 5 },
   bottomTabIcon: { color: isDark ? '#AAB9AF' : '#68716B', fontSize: 18, lineHeight: 21, fontWeight: '700', marginBottom: 1 },
