@@ -3,7 +3,7 @@ import {
   AccessibilityInfo, Animated, Easing, Image, Pressable, StyleSheet, Text, View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './src/lib/supabase';
 import { authorizeAccount, type AppRole, type AuthorizationResult } from './src/lib/authorization';
@@ -243,7 +243,7 @@ function AppContent() {
 }
 
 export default function App() {
-  return <PreferencesProvider><AppContent /></PreferencesProvider>;
+  return <SafeAreaProvider><PreferencesProvider><AppContent /></PreferencesProvider></SafeAreaProvider>;
 }
 
 const styles = StyleSheet.create({
