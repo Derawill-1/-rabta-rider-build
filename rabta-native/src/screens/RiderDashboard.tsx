@@ -1732,13 +1732,23 @@ export default function RiderDashboard({ canAcceptTasks, onSignOut }: Props) {
     const vendorPhone = String(vendorDetails.vendor_phone ?? vendorDetails.vendor_whatsapp ?? '');
     const vendorName = String(vendorDetails.vendor_name ?? 'Vendor details');
     const pickupAddress = String(vendorDetails.pickup_address ?? '');
+    const latestAddressChange = currentStop ? deliveryChangeStates[currentStop.order_id] : undefined;
+    const pendingAddressChange = latestAddressChange?.status === 'pending' && Boolean(latestAddressChange?.proposed_address);
 
     if (active.status === 'review_required') {
       return (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Task under RABTA review</Text>
-          <Text style={styles.notice}>This task is paused while RABTA reviews the reported issue.</Text>
-          <Button label="Contact Customer Care" onPress={() => contactCustomerCare()} />
+          <Text style={styles.cardTitle}>{pendingAddressChange ? 'Address change awaiting Admin approval' : 'Task under RABTA review'}</Text>
+          {pendingAddressChange ? (
+            <View style={styles.stopCard}>
+              <Text style={styles.fieldLabel}>REQUESTED NEW CUSTOMER ADDRESS</Text>
+              <Text style={styles.address}>{String(latestAddressChange.proposed_address)}</Text>
+              <Text style={styles.notice}>Your delivery is paused. Do not travel to the proposed address or continue this delivery until RABTA has reviewed the request.</Text>
+            </View>
+          ) : (
+            <Text style={styles.notice}>This task is paused while RABTA reviews the reported issue.</Text>
+          )}
+          <Button label="Contact Customer Care" onPress={() => contactCustomerCare(currentStop?.order?.order_number)} />
         </View>
       );
     }
@@ -1893,6 +1903,15 @@ export default function RiderDashboard({ canAcceptTasks, onSignOut }: Props) {
             )}
             {deliveryChangeStates[currentStop.order_id]?.status === 'approved_new_address' ? (
               <Text style={styles.notice}>Customer Care approved the new delivery address. The updated destination is shown above.</Text>
+            ) : null}
+            {deliveryChangeStates[currentStop.order_id]?.status === 'rejected' ? (
+              <View style={styles.stopCard}>
+                <Text style={styles.notice}>The requested address change was rejected. The original approved destination remains active; do not use the proposed address.</Text>
+                {!!deliveryChangeStates[currentStop.order_id]?.review_note ? (
+                  <Text style={styles.muted}>Admin note: {String(deliveryChangeStates[currentStop.order_id].review_note)}</Text>
+                ) : null}
+                <Text style={styles.muted}>If the original destination cannot be reached, submit a new address-change request for a separate review.</Text>
+              </View>
             ) : null}
             {(deliveryChangeStates[currentStop.order_id]?.status === 'return_authorized' || deliveryChangeStates[currentStop.order_id]?.return_status === 'authorized') ? (
               <View style={styles.stopCard}>
