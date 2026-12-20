@@ -1738,17 +1738,17 @@ export default function RiderDashboard({ canAcceptTasks, onSignOut }: Props) {
     if (active.status === 'review_required') {
       return (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>{pendingAddressChange ? 'Address change awaiting Admin approval' : 'Task under RABTA review'}</Text>
+          <Text style={styles.cardTitle}>{pendingAddressChange ? t('Address change awaiting Admin approval', 'طلب تغيير العنوان بانتظار موافقة الإدارة') : t('Task under RABTA review', 'المهمة قيد مراجعة ربطة')}</Text>
           {pendingAddressChange ? (
             <View style={styles.stopCard}>
-              <Text style={styles.fieldLabel}>REQUESTED NEW CUSTOMER ADDRESS</Text>
+              <Text style={styles.fieldLabel}>{t('REQUESTED NEW CUSTOMER ADDRESS', 'العنوان الجديد المطلوب للعميل')}</Text>
               <Text style={styles.address}>{String(latestAddressChange.proposed_address)}</Text>
-              <Text style={styles.notice}>Your delivery is paused. Do not travel to the proposed address or continue this delivery until RABTA has reviewed the request.</Text>
+              <Text style={styles.notice}>{t('Your delivery is paused. Do not travel to the proposed address or continue this delivery until RABTA has reviewed the request.', 'تم إيقاف التوصيل مؤقتاً. لا تتوجه إلى العنوان المقترح ولا تتابع التوصيل حتى تراجع ربطة الطلب.')}</Text>
             </View>
           ) : (
-            <Text style={styles.notice}>This task is paused while RABTA reviews the reported issue.</Text>
+            <Text style={styles.notice}>{t('This task is paused while RABTA reviews the reported issue.', 'تم إيقاف هذه المهمة مؤقتاً أثناء مراجعة ربطة للمشكلة المبلغ عنها.')}</Text>
           )}
-          <Button label="Contact Customer Care" onPress={() => contactCustomerCare(currentStop?.order?.order_number)} />
+          <Button label={t('Contact Customer Care', 'الاتصال بخدمة العملاء')} onPress={() => contactCustomerCare(currentStop?.order?.order_number)} />
         </View>
       );
     }
@@ -1906,11 +1906,11 @@ export default function RiderDashboard({ canAcceptTasks, onSignOut }: Props) {
             ) : null}
             {deliveryChangeStates[currentStop.order_id]?.status === 'rejected' ? (
               <View style={styles.stopCard}>
-                <Text style={styles.notice}>The requested address change was rejected. The original approved destination remains active; do not use the proposed address.</Text>
+                <Text style={styles.notice}>{t('The requested address change was rejected. The original approved destination remains active; do not use the proposed address.', 'تم رفض طلب تغيير العنوان. يظل عنوان التسليم الأصلي المعتمد سارياً؛ لا تستخدم العنوان المقترح.')}</Text>
                 {!!deliveryChangeStates[currentStop.order_id]?.review_note ? (
-                  <Text style={styles.muted}>Admin note: {String(deliveryChangeStates[currentStop.order_id].review_note)}</Text>
+                  <Text style={styles.muted}>{t('Admin note:', 'ملاحظة الإدارة:')} {String(deliveryChangeStates[currentStop.order_id].review_note)}</Text>
                 ) : null}
-                <Text style={styles.muted}>If the original destination cannot be reached, submit a new address-change request for a separate review.</Text>
+                <Text style={styles.muted}>{t('If the original destination cannot be reached, submit a new address-change request for a separate review.', 'إذا تعذر الوصول إلى العنوان الأصلي، أرسل طلب تغيير عنوان جديداً لمراجعته بشكل مستقل.')}</Text>
               </View>
             ) : null}
             {(deliveryChangeStates[currentStop.order_id]?.status === 'return_authorized' || deliveryChangeStates[currentStop.order_id]?.return_status === 'authorized') ? (
