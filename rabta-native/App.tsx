@@ -228,13 +228,15 @@ function AppContent() {
 
   return (
     <View style={styles.app}>
-      <StatusBar style="light" />
+      <StatusBar style="light" backgroundColor={RABTA_COLORS.primary} translucent={false} />
       {role === 'admin' ? (
         <AdminDashboard permissions={authorization.permissions ?? []} onSignOut={signOut} />
       ) : role === 'vendor' ? (
         <VendorDashboard onSignOut={signOut} />
       ) : (
-        <RiderDashboard canAcceptTasks={authorization.canAcceptTasks === true} onSignOut={signOut} />
+        <SafeAreaView style={styles.riderSafeArea} edges={['top']}>
+          <RiderDashboard canAcceptTasks={authorization.canAcceptTasks === true} onSignOut={signOut} />
+        </SafeAreaView>
       )}
     </View>
   );
@@ -259,6 +261,7 @@ const styles = StyleSheet.create({
   riderSetupSecondaryText: { color: '#087C56', fontSize: 13, fontWeight: '800' },
   riderSetupFootnote: { color: '#78877D', fontSize: 11, lineHeight: 16, textAlign: 'center', marginTop: 6 },
   app: { flex: 1, backgroundColor: '#F4F6F3' },
+  riderSafeArea: { flex: 1, backgroundColor: RABTA_COLORS.primary },
   splash: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#071F1A', overflow: 'hidden' },
   splashBackdropRing: { position: 'absolute', width: 330, height: 330, borderRadius: 165, borderWidth: 1, borderColor: 'rgba(95,211,200,0.10)' },
   splashIntro: { alignItems: 'center', justifyContent: 'center', marginBottom: 52 },
