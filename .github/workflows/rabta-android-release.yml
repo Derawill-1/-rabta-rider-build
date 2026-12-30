@@ -126,7 +126,7 @@ jobs:
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           test -n "$BUILD_TOOLS"
           "$BUILD_TOOLS/zipalign" -v -p 4 "$APK" rabta-aligned.apk
-          NAME="RABTA-${ROLE^}.apk"
+          NAME="RABTA-$ROLE.apk"
           "$BUILD_TOOLS/apksigner" sign --ks rabta-release.jks --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --ks-key-alias "$ANDROID_KEY_ALIAS" --out "$NAME" rabta-aligned.apk
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$NAME"
           "$BUILD_TOOLS/aapt" dump badging "$NAME" | grep -F "package: name='com.rabta.$ROLE'"
