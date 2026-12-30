@@ -35,7 +35,7 @@ const app = apps[role as keyof typeof apps];
 const config: ExpoConfig = {
   name: app.name,
   slug: app.slug,
-  version: '1.0.2',
+  version: '1.0.3',
   runtimeVersion: { policy: 'appVersion' },
   updates: {
     url: 'https://u.expo.dev/ebb9d917-6a2e-4d06-9181-46d025abe0a5',
@@ -49,11 +49,11 @@ const config: ExpoConfig = {
   ios: {
     bundleIdentifier: app.package,
     supportsTablet: true,
-    buildNumber: '2',
+    buildNumber: '3',
   },
   android: {
     package: app.package,
-    versionCode: 4,
+    versionCode: 5,
     adaptiveIcon: {
       foregroundImage: app.adaptive,
       backgroundColor: app.color,
