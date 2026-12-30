@@ -1,0 +1,152 @@
+name: RABTA Android APKs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rabta-android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref_name == 'release/rabta-native-all-apps-2026-12-31'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [rider, vendor, admin]
+    steps:
+      - name: Checkout release source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: rabta-native/package-lock.json
+
+      - name: Install native dependencies
+        working-directory: rabta-native
+        run: npm ci
+
+      - name: Validate Development configuration and prepare role credentials
+        working-directory: rabta-native
+        env:
+          ROLE: ${{ matrix.role }}
+          SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          FIREBASE_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const url = new URL(process.env.SUPABASE_URL || '');
+          if (url.protocol !== 'https:' || url.hostname !== 'wqsmorcuqyqbecacazpq.supabase.co') {
+            throw new Error('APK builds are restricted to the RABTA Development Supabase project.');
+          }
+          const key = process.env.SUPABASE_ANON_KEY || '';
+          if (!key || key.startsWith('sb_secret_')) throw new Error('A public Supabase anon/publishable key is required.');
+          if (key.split('.').length === 3) {
+            let role;
+            try { role = JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString('utf8')).role; }
+            catch { throw new Error('Supabase client key is not a readable JWT.'); }
+            if (role && role !== 'anon') throw new Error('Service-role keys are forbidden in APK builds.');
+          }
+          NODE
+          if [ "$ROLE" = "rider" ] || [ "$ROLE" = "vendor" ]; then
+            test -n "$MAPS_API_KEY" || { echo "::error::GOOGLE_MAPS_API_KEY is required for Rider and Vendor."; exit 1; }
+          fi
+          {
+            echo "EXPO_PUBLIC_APP_ROLE=$ROLE"
+            echo "EXPO_PUBLIC_SUPABASE_URL=$SUPABASE_URL"
+            echo "EXPO_PUBLIC_SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY"
+            if [ "$ROLE" = "rider" ] || [ "$ROLE" = "vendor" ]; then
+              echo "GOOGLE_MAPS_API_KEY=$MAPS_API_KEY"
+            fi
+          } >> "$GITHUB_ENV"
+          if [ "$ROLE" = "rider" ]; then
+            test -n "$FIREBASE_JSON_BASE64" || { echo "::error::GOOGLE_SERVICES_JSON_BASE64 is required for Rider push notifications."; exit 1; }
+            printf '%s' "$FIREBASE_JSON_BASE64" | base64 --decode > google-services.json
+            node -e "const f=require('./google-services.json'); if(!f.client?.some(c=>c.client_info?.android_client_info?.package_name==='com.rabta.rider')) throw new Error('Firebase config must include com.rabta.rider')"
+            echo "GOOGLE_SERVICES_JSON=$PWD/google-services.json" >> "$GITHUB_ENV"
+          fi
+
+      - name: Validate Expo app identity and release version
+        working-directory: rabta-native
+        env:
+          ROLE: ${{ matrix.role }}
+        run: |
+          npx expo config --json > /tmp/rabta-expo-config.json
+          node - <<'NODE'
+          const fs = require('fs');
+          const config = JSON.parse(fs.readFileSync('/tmp/rabta-expo-config.json', 'utf8'));
+          const role = process.env.ROLE;
+          const expected = 'com.rabta.' + role;
+          if (config.android?.package !== expected) throw new Error('Unexpected Android package for ' + role);
+          if (config.version !== '1.0.3' || config.android?.versionCode !== 5) {
+            throw new Error('Expected release version 1.0.3 (versionCode 5) for every RABTA Android app.');
+          }
+          NODE
+
+      - name: Generate clean Android project
+        working-directory: rabta-native
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Build release APK
+        working-directory: rabta-native/android
+        run: ./gradlew :app:assembleRelease --no-daemon --max-workers=2
+
+      - name: Sign, verify and record APK
+        working-directory: rabta-native
+        env:
+          ROLE: ${{ matrix.role }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          APK="$(find android/app/build/outputs/apk/release -type f -name '*.apk' -print -quit)"
+          test -n "$APK" || { echo "::error::No release APK found"; exit 1; }
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::Android signing keystore is not configured"; exit 1; }
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > rabta-release.jks
+          test -s rabta-release.jks
+          keytool -list -keystore rabta-release.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -n "$BUILD_TOOLS"
+          "$BUILD_TOOLS/zipalign" -v -p 4 "$APK" rabta-aligned.apk
+          NAME="RABTA-$ROLE.apk"
+          "$BUILD_TOOLS/apksigner" sign --ks rabta-release.jks --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --ks-key-alias "$ANDROID_KEY_ALIAS" --out "$NAME" rabta-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$NAME"
+          "$BUILD_TOOLS/aapt" dump badging "$NAME" | grep -F "package: name='com.rabta.$ROLE'"
+          sha256sum "$NAME" | tee "$NAME.sha256"
+          {
+            echo "role=$ROLE"
+            echo "package=com.rabta.$ROLE"
+            echo "version=1.0.3"
+            echo "versionCode=5"
+            echo "source_commit=$GITHUB_SHA"
+            cat "$NAME.sha256"
+          } > "$NAME.build-info.txt"
+
+      - name: Upload signed APK and build evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: RABTA-${{ matrix.role }}-Android-1.0.3
+          path: |
+            rabta-native/RABTA-${{ matrix.role }}.apk
+            rabta-native/RABTA-${{ matrix.role }}.apk.sha256
+            rabta-native/RABTA-${{ matrix.role }}.apk.build-info.txt
+          if-no-files-found: error
+          retention-days: 14

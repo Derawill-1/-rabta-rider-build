@@ -186,6 +186,12 @@ const ARABIC_COPY: Record<string, string> = {
   'Help':'المساعدة',
   'Account':'الحساب',
   'Available balance:':'الرصيد المتاح:',
+  'AVAILABLE BALANCE':'الرصيد المتاح',
+  'Processing · ':'قيد المعالجة · ',
+  'Awaiting approval · ':'بانتظار الموافقة · ',
+  'Awaiting approval':'بانتظار الموافقة',
+  'Total paid':'إجمالي المدفوع',
+  'Lifetime earnings':'إجمالي الأرباح',
   'Reserved / processing:':'محجوز / قيد المعالجة:',
   'Total paid:':'إجمالي المدفوع:',
   'Amount in KWD':'المبلغ بالدينار الكويتي',
@@ -578,7 +584,6 @@ export default function RiderDashboard({ canAcceptTasks, onSignOut }: Props) {
   const [pendingDocuments, setPendingDocuments] = useState<Partial<Record<'civil_id_front_path' | 'civil_id_back_path' | 'profile_photo_path', { base64: string; mimeType: string }>>>({});
   const [vendorDetails, setVendorDetails] = useState<Record<string, any>>({});
   const [customerContacts, setCustomerContacts] = useState<Record<string, { name: string; mobile: string }>>({});
-  const deliveryTouchStartX = useRef<number | null>(null);
   const [activeStopIndex, setActiveStopIndex] = useState(0);
   const [openSkipMenuFor, setOpenSkipMenuFor] = useState<string | null>(null);
   const [trackingReady, setTrackingReady] = useState(false);
@@ -613,6 +618,7 @@ export default function RiderDashboard({ canAcceptTasks, onSignOut }: Props) {
   const [earningsOverview, setEarningsOverview] = useState<Record<string, any>>({});
   const [historyRefs, setHistoryRefs] = useState<Record<string, { label?: string | null; orders?: { vendor_order_number?: string | null; rbt?: string | null }[] }>>({});
   const [busy, setBusy] = useState(false);
+  const [pickupStage, setPickupStage] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -1153,9 +1159,12 @@ export default function RiderDashboard({ canAcceptTasks, onSignOut }: Props) {
   // A new Admin decision arrives as a notification; reload the profile immediately when the list gains an unread item.
   const knownUnreadRef = useRef(0);
   useEffect(() => {
-    if (unreadCount > knownUnreadRef.current) scheduleRefresh();
+    if (unreadCount > knownUnreadRef.current) {
+      scheduleRefresh();
+      void loadAccount().catch(() => undefined);
+    }
     knownUnreadRef.current = unreadCount;
-  }, [unreadCount, scheduleRefresh]);
+  }, [unreadCount, scheduleRefresh, loadAccount]);
 
   async function uploadRiderImage(kind: 'civil_id_front_path' | 'civil_id_back_path' | 'profile_photo_path', camera: boolean) {
     setAccountBusy(true); setError('');
@@ -1755,19 +1764,7 @@ export default function RiderDashboard({ canAcceptTasks, onSignOut }: Props) {
 
     if (active.status === 'accepted' || !pickupPhaseDone || activeStopIndex === -1) {
       return (
-        <View
-          style={styles.card}
-          onTouchStart={event => { deliveryTouchStartX.current = event.nativeEvent.pageX; }}
-          onTouchEnd={event => {
-            const startX = deliveryTouchStartX.current;
-            deliveryTouchStartX.current = null;
-            if (startX == null) return;
-            const delta = event.nativeEvent.pageX - startX;
-            if (Math.abs(delta) < 55) return;
-            const forward = isRTL ? delta > 0 : delta < 0;
-            if (forward && pickupPhaseDone) setActiveStopIndex(0);
-          }}
-        >
+        <View style={styles.card}>
           {renderTaskProgress('pickup', stops.filter(stop => pickupResolved.includes(stop.stop_status)).length, stops.length)}
           <Text style={styles.fieldLabel}>VENDOR DETAILS</Text>
           <Text style={styles.cardTitle}>{vendorName}</Text>
@@ -1793,6 +1790,7 @@ export default function RiderDashboard({ canAcceptTasks, onSignOut }: Props) {
             <Text style={styles.cardTitle}>Packages to collect</Text>
             <Text style={styles.tag}>{stops.filter(stop => pickupResolved.includes(stop.stop_status)).length} / {stops.length}</Text>
           </View>
+          {busy && pickupStage ? <Text style={styles.notice} accessibilityLiveRegion="polite">{pickupStage}</Text> : null}
           {stops.map((stop, index) => {
             const status = String(stop.stop_status ?? 'pending');
             const done = pickupResolved.includes(status);
@@ -1851,26 +1849,9 @@ export default function RiderDashboard({ canAcceptTasks, onSignOut }: Props) {
           </View>
           <Text style={styles.tag}>{currentStatus.replace(/_/g, ' ')}</Text>
         </View>
+        {busy && pickupStage ? <Text style={styles.notice} accessibilityLiveRegion="polite">{pickupStage}</Text> : null}
         {currentStop ? (
-          <View
-            style={styles.stopCard}
-            onTouchStart={event => { deliveryTouchStartX.current = event.nativeEvent.pageX; }}
-            onTouchEnd={event => {
-              const startX = deliveryTouchStartX.current;
-              deliveryTouchStartX.current = null;
-              if (startX == null) return;
-              const delta = event.nativeEvent.pageX - startX;
-              if (Math.abs(delta) < 55) return;
-              const forward = isRTL ? delta > 0 : delta < 0;
-              if (forward) {
-                if (safeIndex < deliveryStops.length - 1) setActiveStopIndex(safeIndex + 1);
-              } else if (safeIndex > 0) {
-                setActiveStopIndex(safeIndex - 1);
-              } else {
-                setActiveStopIndex(-1);
-              }
-            }}
-          >
+          <View style={styles.stopCard}>
             <Text style={styles.stopTitle}>{currentStop.order?.customer_name || 'Customer details'}</Text>
             {!!customerContact?.mobile && <Ltr style={styles.muted}>{customerContact.mobile}</Ltr>}
             <Text style={styles.address}>{currentStop.order?.delivery_address || 'Address unavailable'}</Text>
@@ -1985,6 +1966,7 @@ export default function RiderDashboard({ canAcceptTasks, onSignOut }: Props) {
       // to settle before the next high-accuracy sample instead of taking three
       // near-identical fixes back-to-back.
       if (attempt > 0) {
+        setPickupStage(t('Improving GPS accuracy', 'جارٍ تحسين دقة GPS'));
         await new Promise<void>(resolve => setTimeout(resolve, 1200));
       }
       let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -2059,19 +2041,23 @@ export default function RiderDashboard({ canAcceptTasks, onSignOut }: Props) {
       if (!granted) throw new Error('Camera permission is required to submit delivery photo evidence.');
       // Open the camera before waiting for a high-accuracy GPS fix. The final fix is captured after the photo,
       // at the actual handover point, and is reused for both evidence and the verified action when still fresh.
+      setPickupStage(t('Opening camera', 'جارٍ فتح الكاميرا'));
       const photo = await timer.time('camera', () => ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.72, base64: false, exif: false, allowsEditing: false }));
       if (photo.canceled || !photo.assets?.[0]?.uri) throw new Error('Photo capture cancelled. The delivery step has not been confirmed.');
       photoUri = photo.assets[0].uri;
+      setPickupStage(t('Processing photo', 'جارٍ تجهيز الصورة'));
       capturedAt = new Date().toISOString();
       path = active!.id + '/' + stop.order_id + '/' + evidenceType + '/' + Date.now() + '.jpg';
     }
 
+    setPickupStage(t(evidenceType === 'pickup' ? 'Verifying pickup location' : 'Verifying drop-off location', evidenceType === 'pickup' ? 'جارٍ التحقق من موقع الاستلام' : 'جارٍ التحقق من موقع التسليم'));
     let fix: CapturedFix = await timer.time('gps', () => captureVerifiedLocation());
     timer.note('gpsAccuracyM', fix.p_accuracy_m);
 
     if (photoUri) {
       // Upload only after the camera has returned and the location sample has been captured.
       // This avoids delaying the camera viewfinder behind repeated GPS acquisition.
+      setPickupStage(t('Uploading evidence', 'جارٍ رفع الإثبات'));
       await timer.time('upload', async () => {
         const { bytes, method } = await readLocalFileBytes(photoUri!);
         timer.note('photoKB', Math.round(bytes.byteLength / 1024));
@@ -2088,6 +2074,7 @@ export default function RiderDashboard({ canAcceptTasks, onSignOut }: Props) {
       timer.note('gpsAccuracyM', fix.p_accuracy_m);
     }
 
+    setPickupStage(t(evidenceType === 'pickup' ? 'Confirming pickup' : 'Confirming delivery', evidenceType === 'pickup' ? 'جارٍ تأكيد الاستلام' : 'جارٍ تأكيد التسليم'));
     const { error: recordError } = await timer.time('record', async () => supabase.rpc('rider_record_delivery_evidence', {
       p_task_id: active!.id,
       p_order_id: stop.order_id,
@@ -2112,11 +2099,12 @@ export default function RiderDashboard({ canAcceptTasks, onSignOut }: Props) {
     if (!active) return;
     if (stopActionLockRef.current) return;
     stopActionLockRef.current = true;
+    setBusy(true);
+    setPickupStage(t('Preparing delivery step', 'جارٍ تجهيز خطوة التوصيل'));
+    setError('');
+    setNotice('');
     try {
       if (!(await ensureRiderTrackingReady())) { return; }
-      setBusy(true);
-      setError('');
-      setNotice('');
       let fix: CapturedFix | null = null;
       const timer = createStageTimer();
       try {
@@ -2209,8 +2197,11 @@ export default function RiderDashboard({ canAcceptTasks, onSignOut }: Props) {
         );
       } finally {
         setBusy(false);
-        }
+        setPickupStage('');
+      }
     } finally {
+      setBusy(false);
+      setPickupStage('');
       stopActionLockRef.current = false;
     }
   }
@@ -2485,17 +2476,19 @@ export default function RiderDashboard({ canAcceptTasks, onSignOut }: Props) {
             <View style={styles.card}>
               <Text style={styles.heading}>My earnings & payouts</Text>
               <View style={styles.earningsSummary}>
-                <Text style={styles.fieldLabel}>LIFETIME EARNINGS</Text>
-                <Ltr style={styles.earningsBalance}>{Number(earningsOverview.total ?? 0).toFixed(3)} KWD</Ltr>
-                <Text style={styles.earningsProcessing}>{Number(earningsOverview.deliveries ?? 0)} completed earning entries · All time</Text>
-                <View style={styles.earningsPaidRow}>
-                  <Text style={styles.earningsPaidLabel}>AVAILABLE BALANCE</Text>
-                  <Ltr style={styles.earningsPaidAmount}>{Number(payoutOverview.available_balance ?? payoutOverview.available_amount ?? payoutOverview.available ?? 0).toFixed(3)} KWD</Ltr>
-                </View>
-                <Text style={styles.earningsProcessing}>Processing · {Number(payoutOverview.pending_amount ?? payoutOverview.reserved_balance ?? payoutOverview.processing_amount ?? payoutOverview.processing ?? 0).toFixed(3)} KWD</Text>
+                <Text style={styles.fieldLabel}>AVAILABLE BALANCE</Text>
+                <Ltr style={styles.earningsBalance}>{Number(payoutOverview.available_balance ?? payoutOverview.available_amount ?? payoutOverview.available ?? 0).toFixed(3)} KWD</Ltr>
+                <Text style={styles.earningsProcessing}>Processing · {Number(payoutOverview.processing_amount ?? Math.max(0, Number(payoutOverview.reserved_balance ?? payoutOverview.processing ?? 0) - Number(payoutOverview.pending_amount ?? 0))).toFixed(3)} KWD</Text>
+                {Number(payoutOverview.pending_amount ?? 0) > 0 && (
+                  <Text style={styles.earningsAwaiting}>Awaiting approval · {Number(payoutOverview.pending_amount).toFixed(3)} KWD</Text>
+                )}
                 <View style={styles.earningsPaidRow}>
                   <Text style={styles.earningsPaidLabel}>Total paid</Text>
                   <Ltr style={styles.earningsPaidAmount}>{Number(payoutOverview.paid_amount ?? payoutOverview.paid_balance ?? payoutOverview.paid ?? 0).toFixed(3)} KWD</Ltr>
+                </View>
+                <View style={styles.earningsLifetimeRow}>
+                  <Text style={styles.earningsLifetimeLabel}>Lifetime earnings</Text>
+                  <Ltr style={styles.earningsLifetimeAmount}>{Number(payoutOverview.lifetime_earnings ?? earningsOverview.total ?? payoutOverview.total_earnings ?? 0).toFixed(3)} KWD</Ltr>
                 </View>
               </View>
               <Text style={styles.fieldLabel}>TASK EARNINGS</Text>
@@ -2842,9 +2835,13 @@ const createRiderStyles = (isDark: boolean, isRTL: boolean) => {
   earningsSummary: { marginTop: 12, padding: 15, borderRadius: 13, backgroundColor: '#F1F7F2', borderWidth: 1, borderColor: '#CFE1D3' },
   earningsBalance: { color: '#17613D', fontSize: 30, fontWeight: '900', marginTop: 2 },
   earningsProcessing: { color: isDark ? '#E7B66D' : '#9A5B0B', fontSize: 12, fontWeight: '700', marginTop: 4 },
+  earningsAwaiting: { color: isDark ? '#E7B66D' : '#9A5B0B', fontSize: 11, fontWeight: '600', marginTop: 3 },
   earningsPaidRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#D8E6DB' },
   earningsPaidLabel: { color: '#17613D', fontSize: 12, fontWeight: '800' },
   earningsPaidAmount: { color: '#17613D', fontSize: 15, fontWeight: '900' },
+  earningsLifetimeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 9, paddingTop: 9, borderTopWidth: 1, borderTopColor: '#D8E6DB' },
+  earningsLifetimeLabel: { color: isDark ? '#B7C9BC' : '#62766A', fontSize: 11, fontWeight: '700' },
+  earningsLifetimeAmount: { color: isDark ? '#D8E5DC' : '#41594A', fontSize: 13, fontWeight: '800' },
   earningPaidCard: { backgroundColor: '#EAF5ED', borderWidth: 1, borderColor: '#BBDCC4' },
   earningPendingCard: { backgroundColor: '#FFF5E8', borderWidth: 1, borderColor: '#EAD0A9' },
   earningPaidText: { color: '#17613D' },
